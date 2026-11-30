@@ -1,0 +1,1422 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NeuroCoil Planner — Aneurysm Volume, Packing Density & Sequential Coil Selector</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            slate: {
+              850: '#151e32',
+              925: '#0c1220',
+              950: '#080c16',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    /* Custom subtle scrollbars */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.3);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(148, 163, 184, 0.5);
+    }
+    input[type="range"] {
+      accent-color: #14b8a6;
+    }
+    @media print {
+      .no-print { display: none !important; }
+      body { background: white !important; color: black !important; }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen transition-colors duration-200">
+
+  <!-- Top Navigation / Header -->
+  <header class="sticky top-0 z-30 border-b border-slate-200/80 dark:border-slate-800/90 bg-white/90 dark:bg-slate-925/90 backdrop-blur-md">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-teal-500 to-cyan-600 flex items-center justify-center text-white shadow-lg shadow-teal-500/20">
+          <!-- Custom SVG Coil Icon -->
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 3a7 7 0 0 0-7 7c0 3.2 2.1 5.9 5 6.7V21h4v-4.3c2.9-.8 5-3.5 5-6.7a7 7 0 0 0-7-7Z" />
+            <path d="M8.5 10c0-1.9 1.6-3.5 3.5-3.5s3.5 1.6 3.5 3.5-1.6 3.5-3.5 3.5-3.5-1.6-3.5-3.5Z" stroke-dasharray="2 2"/>
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-base sm:text-lg font-bold tracking-tight">NeuroCoil Planner</h1>
+            <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-teal-500/10 text-teal-600 dark:text-teal-400 border border-teal-500/20">
+              Endovascular Sizing Suite
+            </span>
+          </div>
+          <p class="text-xs text-slate-500 dark:text-slate-400 hidden sm:block">3D Morphometry, Volumetric Packing Density & Inventory-Aware Coil Sequencing</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 sm:gap-3 no-print">
+        <button id="btnResetStock" type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 transition flex items-center gap-1.5" title="Restore all coil lengths to in-stock">
+          <svg class="w-3.5 h-3.5 text-teal-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+          <span class="hidden md:inline">Restore Stock</span>
+        </button>
+
+        <button id="btnCopyPlan" type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-teal-600 hover:bg-teal-500 text-white shadow-sm transition flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+          <span>Copy Plan</span>
+        </button>
+
+        <button id="btnThemeToggle" type="button" class="p-2 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 transition" aria-label="Toggle color theme">
+          <svg id="iconSun" class="w-4 h-4 hidden dark:block text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+          <svg id="iconMoon" class="w-4 h-4 block dark:hidden text-slate-700" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Toast Notification Banner -->
+  <div id="toastBanner" class="fixed bottom-4 right-4 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
+    <div class="bg-slate-900 dark:bg-slate-800 text-white border border-teal-500/40 px-4 py-3 rounded-xl shadow-xl flex items-center gap-2.5 text-sm">
+      <span class="w-2 h-2 rounded-full bg-teal-400 animate-pulse"></span>
+      <span id="toastMessage">Plan copied to clipboard</span>
+    </div>
+  </div>
+
+  <!-- Main Content Grid -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+      <!-- LEFT COLUMN (5 Cols): Aneurysm Morphometry, Packing Density, & Coil Platform -->
+      <div class="lg:col-span-5 space-y-6">
+
+        <!-- CARD 1: Aneurysm Shape & Dimensions -->
+        <section class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm">
+          <div class="flex items-center justify-between mb-4">
+            <div>
+              <h2 class="text-sm font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">1. Aneurysm Morphometry</h2>
+              <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Select 3D sac geometry & enter dimensions in mm</p>
+            </div>
+            <!-- Ruptured vs Unruptured Status Toggle -->
+            <div class="flex rounded-lg p-0.5 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-medium">
+              <button type="button" id="statusUnruptured" class="px-2.5 py-1 rounded-md bg-white dark:bg-slate-700 text-teal-600 dark:text-teal-300 shadow-sm transition">Unruptured</button>
+              <button type="button" id="statusRuptured" class="px-2.5 py-1 rounded-md text-slate-600 dark:text-slate-400 hover:text-rose-500 transition">Ruptured</button>
+            </div>
+          </div>
+
+          <!-- Shape Selector Grid -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 gap-2 mb-5" id="shapeSelector">
+            <button type="button" data-shape="ellipsoid" class="shape-btn active flex items-center gap-2.5 p-2.5 rounded-xl border text-left transition border-teal-500 bg-teal-500/10 text-teal-700 dark:text-teal-300">
+              <svg class="w-6 h-6 shrink-0" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.8">
+                <ellipse cx="14" cy="12" rx="7" ry="9" />
+                <path d="M10 21v4M18 21v4" />
+              </svg>
+              <div>
+                <div class="text-xs font-semibold">Ellipsoid / Ovoid</div>
+                <div class="text-[10px] opacity-75">W × H × D (Standard)</div>
+              </div>
+            </button>
+
+            <button type="button" data-shape="spherical" class="shape-btn flex items-center gap-2.5 p-2.5 rounded-xl border text-left transition border-slate-200 dark:border-slate-700/80 hover:border-teal-500/50">
+              <svg class="w-6 h-6 shrink-0" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.8">
+                <circle cx="14" cy="12" r="8" />
+                <path d="M10 20v5M18 20v5" />
+              </svg>
+              <div>
+                <div class="text-xs font-semibold">Spherical</div>
+                <div class="text-[10px] opacity-75">Symmetric Dome (d)</div>
+              </div>
+            </button>
+
+            <button type="button" data-shape="bilobed" class="shape-btn flex items-center gap-2.5 p-2.5 rounded-xl border text-left transition border-slate-200 dark:border-slate-700/80 hover:border-teal-500/50">
+              <svg class="w-6 h-6 shrink-0" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.8">
+                <path d="M8 19a6.5 6.5 0 1 1 8.5-9.5A4.5 4.5 0 1 1 19 17.5" />
+                <path d="M10 20v5M17 20v5" />
+              </svg>
+              <div>
+                <div class="text-xs font-semibold">Bilobed / Bleb</div>
+                <div class="text-[10px] opacity-75">Main Dome + Bleb</div>
+              </div>
+            </button>
+
+            <button type="button" data-shape="cylindrical" class="shape-btn flex items-center gap-2.5 p-2.5 rounded-xl border text-left transition border-slate-200 dark:border-slate-700/80 hover:border-teal-500/50">
+              <svg class="w-6 h-6 shrink-0" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.8">
+                <rect x="8" y="4" width="12" height="16" rx="4" />
+                <path d="M10 20v5M18 20v5" />
+              </svg>
+              <div>
+                <div class="text-xs font-semibold">Cylindrical / Barrel</div>
+                <div class="text-[10px] opacity-75">Elongated Sac (W × H)</div>
+              </div>
+            </button>
+          </div>
+
+          <!-- Dynamic Dimension Inputs -->
+          <div id="dimensionInputs" class="space-y-3">
+            <!-- Populated by JS based on selected shape -->
+          </div>
+
+          <!-- Neck Width & Clinical Geometry Ratios -->
+          <div class="mt-4 pt-4 border-t border-slate-200 dark:border-slate-800">
+            <div class="grid grid-cols-2 gap-3 items-end">
+              <div>
+                <label for="inputNeck" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">
+                  Neck Width (mm)
+                </label>
+                <div class="relative">
+                  <input type="number" id="inputNeck" step="0.1" min="0.5" max="25" value="3.2"
+                    class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-850 px-3 py-2 text-sm font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-teal-500" />
+                  <span class="absolute right-3 top-2.5 text-xs text-slate-400">mm</span>
+                </div>
+              </div>
+
+              <div class="bg-slate-100 dark:bg-slate-850 rounded-xl p-2.5 border border-slate-200 dark:border-slate-800 flex justify-between text-xs">
+                <div>
+                  <span class="text-slate-500 dark:text-slate-400 block text-[10px]">Dome / Neck</span>
+                  <span id="readoutDNR" class="font-mono font-semibold text-sm tabular-nums">1.88</span>
+                </div>
+                <div class="text-right">
+                  <span class="text-slate-500 dark:text-slate-400 block text-[10px]">Aspect Ratio</span>
+                  <span id="readoutAR" class="font-mono font-semibold text-sm tabular-nums">2.19</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Neck / Geometry Clinical Alert Badge -->
+            <div id="neckAlertBox" class="mt-3 p-2.5 rounded-xl text-xs flex items-start gap-2 bg-amber-500/10 border border-amber-500/30 text-amber-800 dark:text-amber-300">
+              <svg class="w-4 h-4 shrink-0 mt-0.5 text-amber-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+              <span id="neckAlertText">Wide-neck anatomy (Dome-to-Neck &lt; 2.0): Consider balloon-assisted or stent-assisted coiling to prevent loop prolapse.</span>
+            </div>
+          </div>
+
+          <!-- Formula & Computed Volume Banner -->
+          <div class="mt-4 bg-gradient-to-r from-slate-900 to-slate-800 dark:from-slate-850 dark:to-slate-900 text-white rounded-xl p-3.5 border border-slate-700/80 flex items-center justify-between">
+            <div>
+              <div class="text-[11px] text-slate-400 font-medium">Formula: <span id="formulaText" class="font-mono text-teal-300">V = (π/6) × W × H × D</span></div>
+              <div class="text-xs text-slate-300 mt-0.5">Estimated Sac Volume</div>
+            </div>
+            <div class="text-right">
+              <span id="readoutSacVolume" class="text-2xl font-bold font-mono tabular-nums text-teal-400">110.0</span>
+              <span class="text-xs text-slate-400 ml-1">mm³</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- CARD 2: Target Packing Density -->
+        <section class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm">
+          <div class="flex items-center justify-between mb-3">
+            <div>
+              <h2 class="text-sm font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">2. Target Packing Density</h2>
+              <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Click a clinical preset or enter custom percentage</p>
+            </div>
+            <span class="text-[11px] font-medium px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+              Clinical Target: 20–30%
+            </span>
+          </div>
+
+          <!-- Clickable Preset Buttons -->
+          <div class="grid grid-cols-4 gap-2 mb-4" id="densityPresets">
+            <button type="button" data-density="20" class="density-preset py-2 px-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-teal-500 text-center transition">
+              <div class="text-sm font-bold font-mono">20%</div>
+              <div class="text-[10px] text-slate-500 dark:text-slate-400">Conservative</div>
+            </button>
+            <button type="button" data-density="25" class="density-preset active py-2 px-2 rounded-xl border border-teal-500 bg-teal-500/10 text-teal-700 dark:text-teal-300 text-center transition">
+              <div class="text-sm font-bold font-mono">25%</div>
+              <div class="text-[10px] opacity-80">Standard</div>
+            </button>
+            <button type="button" data-density="30" class="density-preset py-2 px-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-teal-500 text-center transition">
+              <div class="text-sm font-bold font-mono">30%</div>
+              <div class="text-[10px] text-slate-500 dark:text-slate-400">Dense</div>
+            </button>
+            <button type="button" data-density="35" class="density-preset py-2 px-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-teal-500 text-center transition">
+              <div class="text-sm font-bold font-mono">35%</div>
+              <div class="text-[10px] text-slate-500 dark:text-slate-400">High</div>
+            </button>
+          </div>
+
+          <!-- Slider + Manual Numeric Input -->
+          <div class="flex items-center gap-4">
+            <input type="range" id="densitySlider" min="10" max="45" step="0.5" value="25" class="w-full cursor-pointer" />
+            <div class="relative w-28 shrink-0">
+              <input type="number" id="densityInput" min="5" max="60" step="0.5" value="25"
+                class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-850 px-3 py-1.5 text-sm font-mono font-semibold tabular-nums text-right pr-7 focus:outline-none focus:ring-2 focus:ring-teal-500" />
+              <span class="absolute right-2.5 top-2 text-xs text-slate-400 font-semibold">%</span>
+            </div>
+          </div>
+
+          <!-- Target Metal Volume Summary -->
+          <div class="mt-4 pt-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs">
+            <span class="text-slate-500 dark:text-slate-400">Required Target Coil Metal Volume:</span>
+            <span class="font-mono font-bold text-sm text-teal-600 dark:text-teal-400 tabular-nums">
+              <span id="readoutTargetMetal">27.50</span> mm³
+            </span>
+          </div>
+        </section>
+
+        <!-- CARD 3: Coil Wire Platform / Primary Diameter -->
+        <section class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm">
+          <h2 class="text-sm font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">3. Coil System Wire Profile</h2>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mb-3">Primary wire diameter determines volume displaced per mm of length</p>
+
+          <select id="coilSystemSelect" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-850 px-3 py-2.5 text-xs sm:text-sm font-medium focus:outline-none focus:ring-2 focus:ring-teal-500">
+            <option value="mixed" selected>Adaptive Clinical Mix (0.014"/0.012" Frame → 0.012" Fill → 0.0115" Finish)</option>
+            <option value="0.012">Uniform 0.012" Standard System (0.305 mm | 0.0730 mm³/mm)</option>
+            <option value="0.0115">Uniform 0.0115" Soft System (0.292 mm | 0.0670 mm³/mm)</option>
+            <option value="0.010">Uniform 0.010" Ultra-Soft / Small Sac (0.254 mm | 0.0507 mm³/mm)</option>
+            <option value="0.014">Uniform 0.014" Framing / Large Volume (0.356 mm | 0.0993 mm³/mm)</option>
+            <option value="0.015">Uniform 0.015" High-Volume System (0.381 mm | 0.1140 mm³/mm)</option>
+          </select>
+
+          <div id="systemSpecsNote" class="mt-2.5 text-[11px] text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-850 rounded-lg p-2.5 border border-slate-200 dark:border-slate-800">
+            Automatically pairs robust framing coils with softer, lower-profile finishing coils as the cavity fills.
+          </div>
+        </section>
+
+      </div>
+
+      <!-- RIGHT COLUMN (7 Cols): Visualization, Recommended Sequence, & Inventory Availability Matrix -->
+      <div class="lg:col-span-7 space-y-6">
+
+        <!-- CARD 4: Live Aneurysm Schematic & Packing Progress -->
+        <section class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm">
+          <div class="grid grid-cols-1 md:grid-cols-12 gap-5 items-center">
+            <!-- SVG Aneurysm & Coil Basket Visualizer -->
+            <div class="md:col-span-5 flex flex-col items-center justify-center bg-slate-950 rounded-xl p-3 border border-slate-800 relative overflow-hidden">
+              <span class="absolute top-2.5 left-3 text-[10px] font-mono uppercase tracking-wider text-slate-400">2D Projection</span>
+              <span id="vizShapeBadge" class="absolute top-2.5 right-3 text-[10px] font-mono px-2 py-0.5 rounded bg-teal-500/20 text-teal-300">Ellipsoid</span>
+              <svg id="aneurysmSvg" viewBox="0 0 220 200" class="w-full max-w-[210px] h-44"></svg>
+              <div class="w-full flex justify-between text-[10px] font-mono text-slate-400 px-1 mt-1">
+                <span id="vizDimLabel1">W: 6.0 mm</span>
+                <span id="vizDimLabel2">H: 7.0 mm</span>
+                <span id="vizDimLabel3">Neck: 3.2 mm</span>
+              </div>
+            </div>
+
+            <!-- KPI Summary & Stacked Packing Bar -->
+            <div class="md:col-span-7 space-y-4">
+              <div class="grid grid-cols-3 gap-2.5">
+                <div class="bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-800 rounded-xl p-3">
+                  <div class="text-[11px] text-slate-500 dark:text-slate-400">Achieved Density</div>
+                  <div class="text-xl sm:text-2xl font-bold font-mono tabular-nums mt-0.5" id="kpiAchievedDensity">25.2%</div>
+                  <div class="text-[10px] text-teal-600 dark:text-teal-400 font-medium" id="kpiTargetDelta">Target: 25.0%</div>
+                </div>
+                <div class="bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-800 rounded-xl p-3">
+                  <div class="text-[11px] text-slate-500 dark:text-slate-400">Total Coil Length</div>
+                  <div class="text-xl sm:text-2xl font-bold font-mono tabular-nums mt-0.5" id="kpiTotalLength">38 cm</div>
+                  <div class="text-[10px] text-slate-500 font-mono" id="kpiTotalLengthMm">380 mm</div>
+                </div>
+                <div class="bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-800 rounded-xl p-3">
+                  <div class="text-[11px] text-slate-500 dark:text-slate-400">Initial Frame Loop</div>
+                  <div class="text-xl sm:text-2xl font-bold font-mono tabular-nums text-cyan-600 dark:text-cyan-400 mt-0.5" id="kpiFramingLoop">5.0 mm</div>
+                  <div class="text-[10px] text-slate-500" id="kpiCoilCount">5 coils planned</div>
+                </div>
+              </div>
+
+              <!-- Stacked Progress Bar by Coil -->
+              <div>
+                <div class="flex justify-between text-xs mb-1.5">
+                  <span class="font-medium text-slate-600 dark:text-slate-300">Cumulative Packing Contribution</span>
+                  <span class="font-mono text-slate-500 dark:text-slate-400"><span id="kpiMetalPacked">27.7</span> / <span id="kpiMetalTarget">27.5</span> mm³</span>
+                </div>
+                <div class="w-full h-4 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden flex p-0.5 gap-0.5 relative" id="stackedPackingBar">
+                  <!-- Segments rendered dynamically -->
+                </div>
+                <div class="flex flex-wrap gap-3 mt-2 text-[11px] text-slate-500 dark:text-slate-400">
+                  <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-cyan-500 inline-block"></span> Framing</span>
+                  <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-teal-500 inline-block"></span> Filling</span>
+                  <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-indigo-400 inline-block"></span> Finishing</span>
+                </div>
+              </div>
+
+              <!-- Sizing Rationale Note -->
+              <div id="sizingRationaleBox" class="text-xs bg-teal-500/10 border border-teal-500/20 text-teal-800 dark:text-teal-200 rounded-xl p-3 leading-relaxed">
+                <!-- Populated dynamically -->
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- CARD 5: Recommended Sequential Coil Order -->
+        <section class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <div>
+              <h2 class="text-sm font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">4. Recommended Sequential Coil Deployment</h2>
+              <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                Click <span class="font-semibold text-rose-500">"Mark Out of Stock"</span> on any coil to automatically substitute the next optimal available length
+              </p>
+            </div>
+            <button type="button" id="btnAddCustomCoil" class="no-print px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-100 dark:bg-slate-800 hover:bg-teal-500/10 hover:text-teal-600 dark:hover:text-teal-300 border border-slate-200 dark:border-slate-700 transition flex items-center gap-1">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
+              Add Finishing Coil
+            </button>
+          </div>
+
+          <!-- Substitution Alert Banner (shown when out-of-stock lengths triggered rerouting) -->
+          <div id="substitutionBanner" class="hidden mb-4 p-3 rounded-xl bg-indigo-500/10 border border-indigo-500/30 text-xs text-indigo-800 dark:text-indigo-200 flex items-start gap-2.5">
+            <svg class="w-4 h-4 shrink-0 mt-0.5 text-indigo-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 3h5v5"/><path d="M4 20 21 3"/><path d="M21 16v5h-5"/><path d="M15 15l6 6"/><path d="M4 4l5 5"/></svg>
+            <div id="substitutionText"></div>
+          </div>
+
+          <!-- Coil Sequence Table -->
+          <div class="overflow-x-auto -mx-5 px-5">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="border-b border-slate-200 dark:border-slate-800 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  <th class="py-2.5 pr-2">#</th>
+                  <th class="py-2.5 px-2">Role & Type</th>
+                  <th class="py-2.5 px-2">Loop Size</th>
+                  <th class="py-2.5 px-2">Length</th>
+                  <th class="py-2.5 px-2">Wire</th>
+                  <th class="py-2.5 px-2 text-right">Cum. Packing</th>
+                  <th class="py-2.5 pl-2 text-right no-print">Stock Action</th>
+                </tr>
+              </thead>
+              <tbody id="coilSequenceBody" class="divide-y divide-slate-100 dark:divide-slate-800/80 text-xs sm:text-sm">
+                <!-- Rows generated dynamically -->
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- CARD 6: Interactive Shelf Stock / Length Availability Manager -->
+        <section class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm no-print">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div>
+              <h2 class="text-sm font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">5. Cath Lab Shelf Availability (Lengths in cm)</h2>
+              <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Toggle any standard coil length off to simulate stockouts; the planner will recalculate around missing inventory</p>
+            </div>
+            <span id="unavailableCountBadge" class="text-[11px] font-mono px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+              All lengths in stock
+            </span>
+          </div>
+
+          <!-- Standard Coil Lengths Toggle Pills -->
+          <div class="grid grid-cols-5 sm:grid-cols-9 gap-2" id="lengthStockGrid">
+            <!-- Populated by JS -->
+          </div>
+
+          <!-- Specific Loop + Length SKU Exclusions List -->
+          <div id="skuExclusionsContainer" class="hidden mt-3 pt-3 border-t border-slate-200 dark:border-slate-800">
+            <div class="text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-2">Specific Loop × Length SKUs Marked Unavailable (click to restore):</div>
+            <div id="skuExclusionsList" class="flex flex-wrap gap-1.5"></div>
+          </div>
+        </section>
+
+      </div>
+    </div>
+  </main>
+
+  <script>
+    /**
+     * NeuroCoil Planner — Clinical Sizing & Inventory-Aware Sequencing Engine
+     */
+    (function () {
+      // Standard commercial neurovascular secondary loop diameters (mm)
+      const STANDARD_LOOPS = [1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0, 5.5, 6.0, 7.0, 8.0, 9.0, 10.0, 12.0, 14.0, 16.0, 18.0, 20.0];
+
+      // Standard commercial coil lengths (cm)
+      const STANDARD_LENGTHS_CM = [1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 35, 40, 45, 50];
+
+      // Primary wire diameter lookup (inches -> mm & cross-sectional volume per mm)
+      const WIRE_PROFILES = {
+        '0.010':  { label: '0.010"',  mm: 0.2540, volPerMm: Math.PI * Math.pow(0.2540 / 2, 2) }, // 0.0507 mm3/mm
+        '0.0115': { label: '0.0115"', mm: 0.2921, volPerMm: Math.PI * Math.pow(0.2921 / 2, 2) }, // 0.0670 mm3/mm
+        '0.012':  { label: '0.012"',  mm: 0.3048, volPerMm: Math.PI * Math.pow(0.3048 / 2, 2) }, // 0.0730 mm3/mm
+        '0.014':  { label: '0.014"',  mm: 0.3556, volPerMm: Math.PI * Math.pow(0.3556 / 2, 2) }, // 0.0993 mm3/mm
+        '0.015':  { label: '0.015"',  mm: 0.3810, volPerMm: Math.PI * Math.pow(0.3810 / 2, 2) }, // 0.1140 mm3/mm
+      };
+
+      // Application State
+      const state = {
+        shape: 'ellipsoid', // 'ellipsoid' | 'spherical' | 'bilobed' | 'cylindrical'
+        ruptured: false,
+        dims: {
+          // Ellipsoid / Cylindrical
+          w: 6.0,
+          h: 7.0,
+          d: 5.0,
+          // Spherical
+          diameter: 6.0,
+          // Bilobed / Daughter bleb
+          w1: 6.0,
+          h1: 6.5,
+          d1: 5.5,
+          w2: 3.0,
+          h2: 2.8,
+          d2: 2.5,
+        },
+        neck: 3.2,
+        targetDensity: 25.0, // %
+        wireSystem: 'mixed', // 'mixed' | '0.010' | '0.0115' | '0.012' | '0.014' | '0.015'
+        unavailableLengthsCm: new Set(), // Global out-of-stock lengths (e.g. 12)
+        unavailableSkus: new Set(),      // Specific "loop_lengthCm" pairs (e.g. "5.0_12")
+        extraManualCoils: [],            // User-appended finishing coils
+        currentPlan: [],                 // Computed sequence
+        substitutionsLog: []             // Explanations of stockout rerouting
+      };
+
+      // DOM References
+      const el = {
+        shapeSelector: document.getElementById('shapeSelector'),
+        dimensionInputs: document.getElementById('dimensionInputs'),
+        inputNeck: document.getElementById('inputNeck'),
+        readoutDNR: document.getElementById('readoutDNR'),
+        readoutAR: document.getElementById('readoutAR'),
+        neckAlertBox: document.getElementById('neckAlertBox'),
+        neckAlertText: document.getElementById('neckAlertText'),
+        formulaText: document.getElementById('formulaText'),
+        readoutSacVolume: document.getElementById('readoutSacVolume'),
+        densityPresets: document.getElementById('densityPresets'),
+        densitySlider: document.getElementById('densitySlider'),
+        densityInput: document.getElementById('densityInput'),
+        readoutTargetMetal: document.getElementById('readoutTargetMetal'),
+        coilSystemSelect: document.getElementById('coilSystemSelect'),
+        systemSpecsNote: document.getElementById('systemSpecsNote'),
+        aneurysmSvg: document.getElementById('aneurysmSvg'),
+        vizShapeBadge: document.getElementById('vizShapeBadge'),
+        vizDimLabel1: document.getElementById('vizDimLabel1'),
+        vizDimLabel2: document.getElementById('vizDimLabel2'),
+        vizDimLabel3: document.getElementById('vizDimLabel3'),
+        kpiAchievedDensity: document.getElementById('kpiAchievedDensity'),
+        kpiTargetDelta: document.getElementById('kpiTargetDelta'),
+        kpiTotalLength: document.getElementById('kpiTotalLength'),
+        kpiTotalLengthMm: document.getElementById('kpiTotalLengthMm'),
+        kpiFramingLoop: document.getElementById('kpiFramingLoop'),
+        kpiCoilCount: document.getElementById('kpiCoilCount'),
+        kpiMetalPacked: document.getElementById('kpiMetalPacked'),
+        kpiMetalTarget: document.getElementById('kpiMetalTarget'),
+        stackedPackingBar: document.getElementById('stackedPackingBar'),
+        sizingRationaleBox: document.getElementById('sizingRationaleBox'),
+        substitutionBanner: document.getElementById('substitutionBanner'),
+        substitutionText: document.getElementById('substitutionText'),
+        coilSequenceBody: document.getElementById('coilSequenceBody'),
+        lengthStockGrid: document.getElementById('lengthStockGrid'),
+        unavailableCountBadge: document.getElementById('unavailableCountBadge'),
+        skuExclusionsContainer: document.getElementById('skuExclusionsContainer'),
+        skuExclusionsList: document.getElementById('skuExclusionsList'),
+        statusUnruptured: document.getElementById('statusUnruptured'),
+        statusRuptured: document.getElementById('statusRuptured'),
+        btnResetStock: document.getElementById('btnResetStock'),
+        btnCopyPlan: document.getElementById('btnCopyPlan'),
+        btnThemeToggle: document.getElementById('btnThemeToggle'),
+        btnAddCustomCoil: document.getElementById('btnAddCustomCoil'),
+        toastBanner: document.getElementById('toastBanner'),
+        toastMessage: document.getElementById('toastMessage'),
+      };
+
+      // Utility: Show non-blocking toast
+      let toastTimeout;
+      function showToast(msg) {
+        el.toastMessage.textContent = msg;
+        el.toastBanner.classList.remove('translate-y-20', 'opacity-0');
+        clearTimeout(toastTimeout);
+        toastTimeout = setTimeout(() => {
+          el.toastBanner.classList.add('translate-y-20', 'opacity-0');
+        }, 2600);
+      }
+
+      // Utility: Snap a target diameter down/nearest to available commercial loop sizes
+      function snapToLoopSize(targetMm, mode = 'nearest') {
+        if (targetMm <= STANDARD_LOOPS[0]) return STANDARD_LOOPS[0];
+        if (targetMm >= STANDARD_LOOPS[STANDARD_LOOPS.length - 1]) return STANDARD_LOOPS[STANDARD_LOOPS.length - 1];
+
+        if (mode === 'floor') {
+          let best = STANDARD_LOOPS[0];
+          for (const l of STANDARD_LOOPS) {
+            if (l <= targetMm + 0.05) best = l;
+          }
+          return best;
+        }
+        // Nearest
+        return STANDARD_LOOPS.reduce((prev, curr) =>
+          Math.abs(curr - targetMm) < Math.abs(prev - targetMm) ? curr : prev
+        );
+      }
+
+      // Check if a specific (loop, lengthCm) SKU is available in stock
+      function isCoilAvailable(loopMm, lengthCm) {
+        if (state.unavailableLengthsCm.has(lengthCm)) return false;
+        if (state.unavailableSkus.has(`${loopMm.toFixed(1)}_${lengthCm}`)) return false;
+        return true;
+      }
+
+      // Find best available length (cm) for a given loop size & ideal length
+      function selectAvailableLength(loopMm, idealLengthCm, maxSafeLengthCm) {
+        const candidates = STANDARD_LENGTHS_CM.filter(len =>
+          len <= maxSafeLengthCm && isCoilAvailable(loopMm, len)
+        );
+        if (candidates.length === 0) {
+          // Fallback: check any available length even if slightly longer, preferring shortest available
+          const anyAvail = STANDARD_LENGTHS_CM.filter(len => isCoilAvailable(loopMm, len));
+          if (anyAvail.length === 0) return null;
+          return anyAvail.reduce((prev, curr) =>
+            Math.abs(curr - idealLengthCm) < Math.abs(prev - idealLengthCm) ? curr : prev
+          );
+        }
+        return candidates.reduce((prev, curr) =>
+          Math.abs(curr - idealLengthCm) < Math.abs(prev - idealLengthCm) ? curr : prev
+        );
+      }
+
+      // Determine wire profile for a given role and aneurysm size
+      function getWireForRole(role, maxDomeMm) {
+        if (state.wireSystem !== 'mixed') {
+          return WIRE_PROFILES[state.wireSystem];
+        }
+        if (role === 'Framing') {
+          if (state.ruptured) return WIRE_PROFILES['0.0115'];
+          return maxDomeMm >= 7.0 ? WIRE_PROFILES['0.014'] : WIRE_PROFILES['0.012'];
+        }
+        if (role === 'Filling') {
+          return maxDomeMm >= 8.0 && !state.ruptured ? WIRE_PROFILES['0.014'] : WIRE_PROFILES['0.012'];
+        }
+        // Finishing
+        return maxDomeMm <= 4.5 || state.ruptured ? WIRE_PROFILES['0.010'] : WIRE_PROFILES['0.0115'];
+      }
+
+      // Compute Aneurysm Volume & Key Morphometric Axes
+      function calculateMorphometry() {
+        const d = state.dims;
+        let volume = 0;
+        let formula = '';
+        let framingRefDim = 0; // Key dimension used to size initial framing loop
+        let minorAxis = 0;
+        let maxHeight = 0;
+        let domeWidth = 0;
+        let blebVolume = 0;
+
+        if (state.shape === 'spherical') {
+          const diam = Math.max(1.5, d.diameter || 6.0);
+          volume = (Math.PI / 6) * Math.pow(diam, 3);
+          formula = 'V = (π/6) × d³';
+          framingRefDim = diam;
+          minorAxis = diam;
+          maxHeight = diam;
+          domeWidth = diam;
+        } else if (state.shape === 'ellipsoid') {
+          const w = Math.max(1.5, d.w || 6.0);
+          const h = Math.max(1.5, d.h || 7.0);
+          const depth = Math.max(1.5, d.d || 5.0);
+          volume = (Math.PI / 6) * w * h * depth;
+          formula = 'V = (π/6) × W × H × D';
+          minorAxis = Math.min(w, h, depth);
+          const meanDim = (w + h + depth) / 3;
+          // For ovoid sacs, framing loop sits between minor axis and mean diameter to avoid radial over-stress
+          framingRefDim = (minorAxis * 0.55) + (meanDim * 0.45);
+          maxHeight = h;
+          domeWidth = Math.max(w, depth);
+        } else if (state.shape === 'cylindrical') {
+          const w = Math.max(1.5, d.w || 5.5);
+          const h = Math.max(1.5, d.h || 8.0);
+          volume = Math.PI * Math.pow(w / 2, 2) * h;
+          formula = 'V = π × (W/2)² × H';
+          minorAxis = Math.min(w, h);
+          // In cylindrical/barrel sacs, transverse diameter W constrains the loop circumference
+          framingRefDim = w;
+          maxHeight = h;
+          domeWidth = w;
+        } else if (state.shape === 'bilobed') {
+          const w1 = Math.max(1.5, d.w1 || 6.0);
+          const h1 = Math.max(1.5, d.h1 || 6.5);
+          const d1 = Math.max(1.5, d.d1 || 5.5);
+          const w2 = Math.max(1.0, d.w2 || 3.0);
+          const h2 = Math.max(1.0, d.h2 || 2.8);
+          const d2 = Math.max(1.0, d.d2 || 2.5);
+          const v1 = (Math.PI / 6) * w1 * h1 * d1;
+          blebVolume = (Math.PI / 6) * w2 * h2 * d2;
+          volume = v1 + blebVolume;
+          formula = 'V = V_primary + V_bleb';
+          // Crucial clinical principle: frame the primary dome, NOT the combined bleb diagonal
+          minorAxis = Math.min(w1, h1, d1);
+          const meanPrimary = (w1 + h1 + d1) / 3;
+          framingRefDim = (minorAxis * 0.6) + (meanPrimary * 0.4);
+          maxHeight = h1 + (h2 * 0.6);
+          domeWidth = Math.max(w1, d1);
+        }
+
+        const neck = Math.max(0.5, state.neck || 3.2);
+        const dnr = domeWidth / neck;
+        const aspectRatio = maxHeight / neck;
+
+        return {
+          volume,
+          blebVolume,
+          formula,
+          framingRefDim,
+          minorAxis,
+          maxHeight,
+          domeWidth,
+          neck,
+          dnr,
+          aspectRatio
+        };
+      }
+
+      // Generate Sequential Coil Recommendation Plan with Intelligent Stockout Rerouting
+      function generateCoilSequence(morph) {
+        const targetMetalVol = morph.volume * (state.targetDensity / 100);
+        const plan = [];
+        const substitutions = [];
+
+        // Adjust framing diameter slightly down if ruptured (gentler radial wall force) or wide-neck
+        let rawFrameLoop = state.ruptured
+          ? morph.framingRefDim - 0.5
+          : (morph.dnr < 1.8 ? morph.framingRefDim - 0.3 : morph.framingRefDim);
+
+        let currentLoop = snapToLoopSize(Math.max(1.5, rawFrameLoop), 'floor');
+        let packedVol = 0;
+        let stepIndex = 1;
+        const maxCoils = 14;
+
+        while (packedVol < targetMetalVol * 0.96 && stepIndex <= maxCoils) {
+          const remainingVol = targetMetalVol - packedVol;
+          const progressRatio = packedVol / targetMetalVol;
+
+          // Determine clinical role
+          let role = 'Filling';
+          let shapeStyle = '3D Complex';
+          if (stepIndex === 1) {
+            role = 'Framing';
+            shapeStyle = '3D Cage';
+          } else if (progressRatio >= 0.72 || currentLoop <= 2.5 || remainingVol < morph.volume * 0.045) {
+            role = 'Finishing';
+            shapeStyle = 'Helical / Ultra-Soft';
+          } else if (progressRatio >= 0.45) {
+            shapeStyle = '3D / Helical';
+          }
+
+          const wire = getWireForRole(role, morph.domeWidth);
+          const neededLengthCm = (remainingVol / wire.volPerMm) / 10;
+
+          // Calculate ideal length based on role and loop perimeter (~pi * loop)
+          const circumferenceMm = Math.PI * currentLoop;
+          let idealLengthCm = 4;
+          let maxSafeLengthCm = 50;
+
+          if (role === 'Framing') {
+            // Target ~2.2 to 2.8 full cages around the dome perimeter, capped at ~45-55% of total needed length
+            const targetWraps = state.ruptured ? 2.0 : 2.5;
+            const perimeterBasedCm = (circumferenceMm * targetWraps) / 10;
+            idealLengthCm = Math.min(perimeterBasedCm, neededLengthCm * 0.55);
+            maxSafeLengthCm = Math.max(4, (circumferenceMm * 3.5) / 10);
+          } else if (role === 'Filling') {
+            // Filling coils step down in length as cavity fills
+            const perimeterBasedCm = (circumferenceMm * 2.2) / 10;
+            idealLengthCm = Math.min(perimeterBasedCm, neededLengthCm * 0.75);
+            maxSafeLengthCm = Math.max(3, (circumferenceMm * 3.2) / 10);
+          } else {
+            // Finishing coils: short, soft segments to tuck into residual neck/dome dead space
+            const perimeterBasedCm = (circumferenceMm * 1.8) / 10;
+            idealLengthCm = Math.min(perimeterBasedCm, neededLengthCm * 1.05);
+            maxSafeLengthCm = Math.max(2, Math.min(8, (circumferenceMm * 2.5) / 10));
+          }
+
+          idealLengthCm = Math.max(1, idealLengthCm);
+
+          // Check what length would have been chosen if all stock were available
+          const unconstrainedLengthCm = STANDARD_LENGTHS_CM.filter(l => l <= maxSafeLengthCm)
+            .reduce((prev, curr) => Math.abs(curr - idealLengthCm) < Math.abs(prev - idealLengthCm) ? curr : prev, STANDARD_LENGTHS_CM[0]);
+
+          // Select best IN-STOCK length
+          let chosenLengthCm = selectAvailableLength(currentLoop, idealLengthCm, maxSafeLengthCm);
+
+          // If no length is available at all for this exact loop diameter, step down to the next available loop diameter
+          if (chosenLengthCm === null) {
+            const altLoops = STANDARD_LOOPS.filter(l => l <= currentLoop && l >= 1.5).reverse();
+            let foundAlt = false;
+            for (const altLoop of altLoops) {
+              const altLen = selectAvailableLength(altLoop, idealLengthCm, maxSafeLengthCm);
+              if (altLen !== null) {
+                substitutions.push(
+                  `All lengths for <strong>${currentLoop.toFixed(1)} mm</strong> loop were marked unavailable → stepped down to <strong>${altLoop.toFixed(1)} mm × ${altLen} cm</strong>.`
+                );
+                currentLoop = altLoop;
+                chosenLengthCm = altLen;
+                foundAlt = true;
+                break;
+              }
+            }
+            if (!foundAlt) break; // Entire inventory exhausted
+          } else if (chosenLengthCm !== unconstrainedLengthCm) {
+            const direction = chosenLengthCm < unconstrainedLengthCm ? 'shorter' : 'longer';
+            substitutions.push(
+              `Coil #${stepIndex} (${role}): <strong>${currentLoop.toFixed(1)} mm × ${unconstrainedLengthCm} cm</strong> unavailable → substituted ${direction} <strong>${currentLoop.toFixed(1)} mm × ${chosenLengthCm} cm</strong> and rebalanced subsequent coils.`
+            );
+          }
+
+          const lengthMm = chosenLengthCm * 10;
+          const coilMetalVol = lengthMm * wire.volPerMm;
+          packedVol += coilMetalVol;
+          const cumDensity = (packedVol / morph.volume) * 100;
+
+          // Build clinical rationale note for this specific coil
+          let rationale = '';
+          if (role === 'Framing') {
+            const wraps = (lengthMm / circumferenceMm).toFixed(1);
+            rationale = `~${wraps} perimeter loops to anchor outer basket`;
+          } else if (role === 'Filling') {
+            rationale = `Concentric core fill inside ${plan[0].loopMm.toFixed(1)} mm frame`;
+          } else {
+            rationale = `Soft neck/recess occlusion without kickback`;
+          }
+
+          plan.push({
+            index: stepIndex,
+            role,
+            shapeStyle,
+            loopMm: currentLoop,
+            lengthCm: chosenLengthCm,
+            lengthMm,
+            wire,
+            metalVol: coilMetalVol,
+            cumMetalVol: packedVol,
+            cumDensity,
+            rationale,
+            isManual: false
+          });
+
+          // Step down secondary loop diameter for the next coil
+          const remainingAfter = Math.max(0, targetMetalVol - packedVol);
+          const remainingRatio = remainingAfter / targetMetalVol;
+          let nextTargetLoop = currentLoop;
+
+          if (role === 'Framing') {
+            nextTargetLoop = currentLoop >= 5.0 ? currentLoop - 1.0 : currentLoop - 0.5;
+          } else if (remainingRatio > 0.35) {
+            nextTargetLoop = currentLoop >= 4.0 ? currentLoop - 0.5 : currentLoop - 0.5;
+          } else {
+            nextTargetLoop = currentLoop - 0.5;
+          }
+
+          currentLoop = snapToLoopSize(Math.max(1.5, nextTargetLoop), 'floor');
+          stepIndex++;
+        }
+
+        // Append any user-added extra finishing coils
+        for (const extra of state.extraManualCoils) {
+          const wire = getWireForRole('Finishing', morph.domeWidth);
+          const lengthMm = extra.lengthCm * 10;
+          const coilMetalVol = lengthMm * wire.volPerMm;
+          packedVol += coilMetalVol;
+          const cumDensity = (packedVol / morph.volume) * 100;
+          plan.push({
+            index: plan.length + 1,
+            role: 'Finishing',
+            shapeStyle: 'Added Finishing',
+            loopMm: extra.loopMm,
+            lengthCm: extra.lengthCm,
+            lengthMm,
+            wire,
+            metalVol: coilMetalVol,
+            cumMetalVol: packedVol,
+            cumDensity,
+            rationale: 'User-added supplemental finishing coil',
+            isManual: true
+          });
+        }
+
+        state.currentPlan = plan;
+        state.substitutionsLog = substitutions;
+        return plan;
+      }
+
+      // Render Dynamic Dimension Inputs based on Aneurysm Shape
+      function renderDimensionInputs() {
+        const d = state.dims;
+        let html = '';
+
+        if (state.shape === 'spherical') {
+          html = `
+            <div>
+              <label for="dimDiameter" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">
+                Dome Diameter (d)
+              </label>
+              <div class="relative">
+                <input type="number" id="dimDiameter" data-dim="diameter" step="0.1" min="1.5" max="40" value="${d.diameter}"
+                  class="dim-input w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-850 px-3 py-2 text-sm font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-teal-500" />
+                <span class="absolute right-3 top-2.5 text-xs text-slate-400">mm</span>
+              </div>
+            </div>
+          `;
+        } else if (state.shape === 'ellipsoid') {
+          html = `
+            <div class="grid grid-cols-3 gap-2.5">
+              <div>
+                <label for="dimW" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Width (W)</label>
+                <div class="relative">
+                  <input type="number" id="dimW" data-dim="w" step="0.1" min="1.5" max="40" value="${d.w}"
+                    class="dim-input w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-850 px-2.5 py-2 text-sm font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-teal-500" />
+                  <span class="absolute right-2 top-2.5 text-[11px] text-slate-400">mm</span>
+                </div>
+              </div>
+              <div>
+                <label for="dimH" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Height (H)</label>
+                <div class="relative">
+                  <input type="number" id="dimH" data-dim="h" step="0.1" min="1.5" max="40" value="${d.h}"
+                    class="dim-input w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-850 px-2.5 py-2 text-sm font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-teal-500" />
+                  <span class="absolute right-2 top-2.5 text-[11px] text-slate-400">mm</span>
+                </div>
+              </div>
+              <div>
+                <label for="dimD" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Depth (D)</label>
+                <div class="relative">
+                  <input type="number" id="dimD" data-dim="d" step="0.1" min="1.5" max="40" value="${d.d}"
+                    class="dim-input w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-850 px-2.5 py-2 text-sm font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-teal-500" />
+                  <span class="absolute right-2 top-2.5 text-[11px] text-slate-400">mm</span>
+                </div>
+              </div>
+            </div>
+          `;
+        } else if (state.shape === 'cylindrical') {
+          html = `
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label for="dimCylW" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Sac Diameter (W)</label>
+                <div class="relative">
+                  <input type="number" id="dimCylW" data-dim="w" step="0.1" min="1.5" max="40" value="${d.w}"
+                    class="dim-input w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-850 px-3 py-2 text-sm font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-teal-500" />
+                  <span class="absolute right-3 top-2.5 text-xs text-slate-400">mm</span>
+                </div>
+              </div>
+              <div>
+                <label for="dimCylH" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Sac Height / Length (H)</label>
+                <div class="relative">
+                  <input type="number" id="dimCylH" data-dim="h" step="0.1" min="1.5" max="40" value="${d.h}"
+                    class="dim-input w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-850 px-3 py-2 text-sm font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-teal-500" />
+                  <span class="absolute right-3 top-2.5 text-xs text-slate-400">mm</span>
+                </div>
+              </div>
+            </div>
+          `;
+        } else if (state.shape === 'bilobed') {
+          html = `
+            <div class="space-y-2.5">
+              <div>
+                <div class="text-[11px] font-semibold text-teal-600 dark:text-teal-400 mb-1">Primary Dome (Anchors Framing Loop)</div>
+                <div class="grid grid-cols-3 gap-2">
+                  <div>
+                    <label class="block text-[10px] text-slate-500 mb-0.5">W₁ (mm)</label>
+                    <input type="number" data-dim="w1" step="0.1" min="1.5" max="40" value="${d.w1}"
+                      class="dim-input w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-850 px-2 py-1.5 text-xs font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-teal-500" />
+                  </div>
+                  <div>
+                    <label class="block text-[10px] text-slate-500 mb-0.5">H₁ (mm)</label>
+                    <input type="number" data-dim="h1" step="0.1" min="1.5" max="40" value="${d.h1}"
+                      class="dim-input w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-850 px-2 py-1.5 text-xs font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-teal-500" />
+                  </div>
+                  <div>
+                    <label class="block text-[10px] text-slate-500 mb-0.5">D₁ (mm)</label>
+                    <input type="number" data-dim="d1" step="0.1" min="1.5" max="40" value="${d.d1}"
+                      class="dim-input w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-850 px-2 py-1.5 text-xs font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-teal-500" />
+                  </div>
+                </div>
+              </div>
+              <div>
+                <div class="text-[11px] font-semibold text-indigo-500 dark:text-indigo-400 mb-1">Secondary Lobe / Daughter Bleb</div>
+                <div class="grid grid-cols-3 gap-2">
+                  <div>
+                    <label class="block text-[10px] text-slate-500 mb-0.5">W₂ (mm)</label>
+                    <input type="number" data-dim="w2" step="0.1" min="0.5" max="30" value="${d.w2}"
+                      class="dim-input w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-850 px-2 py-1.5 text-xs font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-teal-500" />
+                  </div>
+                  <div>
+                    <label class="block text-[10px] text-slate-500 mb-0.5">H₂ (mm)</label>
+                    <input type="number" data-dim="h2" step="0.1" min="0.5" max="30" value="${d.h2}"
+                      class="dim-input w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-850 px-2 py-1.5 text-xs font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-teal-500" />
+                  </div>
+                  <div>
+                    <label class="block text-[10px] text-slate-500 mb-0.5">D₂ (mm)</label>
+                    <input type="number" data-dim="d2" step="0.1" min="0.5" max="30" value="${d.d2}"
+                      class="dim-input w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-850 px-2 py-1.5 text-xs font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-teal-500" />
+                  </div>
+                </div>
+              </div>
+            </div>
+          `;
+        }
+
+        el.dimensionInputs.innerHTML = html;
+        document.querySelectorAll('.dim-input').forEach(input => {
+          input.addEventListener('input', (e) => {
+            const key = e.target.dataset.dim;
+            const val = parseFloat(e.target.value);
+            if (!isNaN(val) && val > 0) {
+              state.dims[key] = val;
+              state.extraManualCoils = [];
+              updateAll();
+            }
+          });
+        });
+      }
+
+      // Render Interactive SVG Aneurysm Schematic with Planned Coil Loops
+      function renderAneurysmSvg(morph, plan) {
+        const cx = 110;
+        const neckY = 162;
+        const maxDrawH = 112;
+        const maxDrawW = 136;
+
+        // Normalize visual proportions
+        const rawW = Math.max(2, morph.domeWidth);
+        const rawH = Math.max(2, morph.maxHeight);
+        const scale = Math.min(maxDrawW / rawW, maxDrawH / rawH);
+
+        const rx = Math.max(24, Math.min(68, (rawW * scale) / 2));
+        const ry = Math.max(26, Math.min(58, (rawH * scale) / 2));
+        const cy = neckY - ry + 4;
+        const neckHalf = Math.max(10, Math.min(rx * 0.85, (morph.neck * scale) / 2));
+
+        let sacShapeSvg = '';
+        let coilRingsSvg = '';
+
+        // Generate concentric/3D-style wire loops representing planned coils
+        plan.forEach((coil, idx) => {
+          const ratio = Math.max(0.22, 1 - (idx * 0.14));
+          const loopRx = rx * ratio * 0.88;
+          const loopRy = ry * ratio * 0.88;
+          const color = coil.role === 'Framing' ? '#22d3ee' : (coil.role === 'Filling' ? '#14b8a6' : '#818cf8');
+          const rot = (idx * 34) % 180;
+          coilRingsSvg += `
+            <ellipse cx="${cx}" cy="${cy}" rx="${loopRx.toFixed(1)}" ry="${(loopRy * 0.78).toFixed(1)}"
+              transform="rotate(${rot} ${cx} ${cy})"
+              fill="none" stroke="${color}" stroke-width="${coil.role === 'Framing' ? 2 : 1.4}"
+              stroke-opacity="0.85" stroke-dasharray="${coil.role === 'Finishing' ? '3 2' : 'none'}" />
+          `;
+        });
+
+        if (state.shape === 'cylindrical') {
+          const topY = neckY - (ry * 2);
+          sacShapeSvg = `
+            <rect x="${cx - rx}" y="${topY}" width="${rx * 2}" height="${ry * 2}" rx="14"
+              fill="rgba(20, 184, 166, 0.08)" stroke="#38bdf8" stroke-width="2" />
+          `;
+        } else if (state.shape === 'bilobed') {
+          sacShapeSvg = `
+            <ellipse cx="${cx - 8}" cy="${cy + 3}" rx="${rx * 0.92}" ry="${ry * 0.92}"
+              fill="rgba(20, 184, 166, 0.08)" stroke="#38bdf8" stroke-width="2" />
+            <circle cx="${cx + rx * 0.68}" cy="${cy - ry * 0.58}" r="${Math.max(12, rx * 0.42)}"
+              fill="rgba(129, 140, 248, 0.14)" stroke="#818cf8" stroke-width="1.8" />
+            <text x="${cx + rx * 0.68}" y="${cy - ry * 0.58 + 3}" text-anchor="middle" fill="#c7d2fe" font-size="8" font-family="JetBrains Mono">Bleb</text>
+          `;
+        } else {
+          sacShapeSvg = `
+            <ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}"
+              fill="rgba(20, 184, 166, 0.08)" stroke="#38bdf8" stroke-width="2" />
+          `;
+        }
+
+        el.aneurysmSvg.innerHTML = `
+          <!-- Parent Artery Wall -->
+          <path d="M 15 ${neckY} L ${cx - neckHalf} ${neckY}" stroke="#64748b" stroke-width="2.5" stroke-linecap="round"/>
+          <path d="M ${cx + neckHalf} ${neckY} L 205 ${neckY}" stroke="#64748b" stroke-width="2.5" stroke-linecap="round"/>
+          <path d="M 15 186 L 205 186" stroke="#475569" stroke-width="2.5" stroke-linecap="round"/>
+          <text x="110" y="178" text-anchor="middle" fill="#64748b" font-size="9" font-family="JetBrains Mono">Parent Vessel</text>
+
+          <!-- Aneurysm Sac Outline -->
+          ${sacShapeSvg}
+
+          <!-- Planned Coil Loops -->
+          ${coilRingsSvg}
+
+          <!-- Neck Caliper Indicator -->
+          <line x1="${cx - neckHalf}" y1="${neckY + 4}" x2="${cx + neckHalf}" y2="${neckY + 4}" stroke="#f59e0b" stroke-width="1.5" stroke-dasharray="2 2"/>
+        `;
+
+        const shapeNames = {
+          ellipsoid: 'Ellipsoid',
+          spherical: 'Spherical',
+          bilobed: 'Bilobed',
+          cylindrical: 'Cylindrical'
+        };
+        el.vizShapeBadge.textContent = shapeNames[state.shape];
+        el.vizDimLabel1.textContent = state.shape === 'spherical' ? `d: ${state.dims.diameter.toFixed(1)} mm` : `W: ${morph.domeWidth.toFixed(1)} mm`;
+        el.vizDimLabel2.textContent = `H: ${morph.maxHeight.toFixed(1)} mm`;
+        el.vizDimLabel3.textContent = `Neck: ${morph.neck.toFixed(1)} mm`;
+      }
+
+      // Render Cath Lab Shelf Availability Matrix
+      function renderStockMatrix() {
+        el.lengthStockGrid.innerHTML = STANDARD_LENGTHS_CM.map(lenCm => {
+          const isOut = state.unavailableLengthsCm.has(lenCm);
+          return `
+            <button type="button" data-length-cm="${lenCm}"
+              class="stock-len-btn py-1.5 px-2 rounded-lg border text-xs font-mono font-medium transition flex flex-col items-center justify-center ${
+                isOut
+                  ? 'bg-rose-500/10 border-rose-500/40 text-rose-500 line-through opacity-80'
+                  : 'bg-slate-50 dark:bg-slate-850 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-teal-500'
+              }"
+              title="${isOut ? 'Click to mark In Stock' : 'Click to mark Out of Stock'}">
+              <span>${lenCm}cm</span>
+              <span class="text-[9px] font-sans ${isOut ? 'text-rose-400 no-underline' : 'text-teal-500'}">
+                ${isOut ? 'OUT' : 'IN'}
+              </span>
+            </button>
+          `;
+        }).join('');
+
+        document.querySelectorAll('.stock-len-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const len = parseInt(btn.dataset.lengthCm, 10);
+            if (state.unavailableLengthsCm.has(len)) {
+              state.unavailableLengthsCm.delete(len);
+              showToast(`${len} cm coils marked back IN STOCK`);
+            } else {
+              state.unavailableLengthsCm.add(len);
+              showToast(`${len} cm coils marked OUT OF STOCK — sequence recalculated`);
+            }
+            updateAll();
+          });
+        });
+
+        const totalOut = state.unavailableLengthsCm.size + state.unavailableSkus.size;
+        el.unavailableCountBadge.textContent = totalOut === 0
+          ? 'All lengths in stock'
+          : `${totalOut} stock exclusion${totalOut > 1 ? 's' : ''} active`;
+
+        if (state.unavailableSkus.size > 0) {
+          el.skuExclusionsContainer.classList.remove('hidden');
+          el.skuExclusionsList.innerHTML = Array.from(state.unavailableSkus).map(sku => {
+            const [loop, len] = sku.split('_');
+            return `
+              <button type="button" data-sku="${sku}"
+                class="restore-sku-btn inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-mono bg-rose-500/10 text-rose-400 border border-rose-500/30 hover:bg-rose-500/20">
+                <span>${loop}mm × ${len}cm</span>
+                <span>×</span>
+              </button>
+            `;
+          }).join('');
+
+          document.querySelectorAll('.restore-sku-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+              const sku = btn.dataset.sku;
+              state.unavailableSkus.delete(sku);
+              showToast(`Restored ${sku.replace('_', ' mm × ')} cm to stock`);
+              updateAll();
+            });
+          });
+        } else {
+          el.skuExclusionsContainer.classList.add('hidden');
+        }
+      }
+
+      // Main UI Update Loop
+      function updateAll() {
+        const morph = calculateMorphometry();
+        const plan = generateCoilSequence(morph);
+
+        // 1. Update Morphometry Readouts
+        el.readoutDNR.textContent = morph.dnr.toFixed(2);
+        el.readoutAR.textContent = morph.aspectRatio.toFixed(2);
+        el.formulaText.textContent = morph.formula;
+        el.readoutSacVolume.textContent = morph.volume.toFixed(1);
+
+        // Neck & Morphology Clinical Alerts
+        const alerts = [];
+        if (morph.dnr < 2.0 || morph.neck >= 4.0) {
+          alerts.push(`Wide-neck anatomy (D/N ${morph.dnr.toFixed(2)}, Neck ${morph.neck.toFixed(1)} mm): Consider balloon-assisted or stent-assisted coiling to prevent neck herniation.`);
+        }
+        if (state.shape === 'bilobed') {
+          alerts.push(`Bilobed/Bleb geometry: Framing loop (${plan[0] ? plan[0].loopMm.toFixed(1) : '-'} mm) is sized to the primary dome rather than the combined bleb diagonal to avoid daughter-bleb rupture.`);
+        }
+        if (state.ruptured) {
+          alerts.push(`Ruptured protocol active: Framing loop slightly downsized with softer wire profile to minimize wall stress.`);
+        }
+
+        if (alerts.length > 0) {
+          el.neckAlertBox.classList.remove('hidden');
+          el.neckAlertText.textContent = alerts.join(' ');
+        } else {
+          el.neckAlertBox.classList.add('hidden');
+        }
+
+        // 2. Update Packing Density Readouts
+        const targetMetalVol = morph.volume * (state.targetDensity / 100);
+        el.readoutTargetMetal.textContent = targetMetalVol.toFixed(2);
+
+        // 3. Update KPIs & Stacked Bar
+        const totalLengthMm = plan.reduce((acc, c) => acc + c.lengthMm, 0);
+        const totalLengthCm = totalLengthMm / 10;
+        const achievedMetalVol = plan.reduce((acc, c) => acc + c.metalVol, 0);
+        const achievedDensity = morph.volume > 0 ? (achievedMetalVol / morph.volume) * 100 : 0;
+
+        el.kpiAchievedDensity.textContent = `${achievedDensity.toFixed(1)}%`;
+        el.kpiAchievedDensity.className = `text-xl sm:text-2xl font-bold font-mono tabular-nums mt-0.5 ${
+          achievedDensity >= state.targetDensity - 1.5 ? 'text-teal-600 dark:text-teal-400' : 'text-amber-500'
+        }`;
+        el.kpiTargetDelta.textContent = `Target: ${state.targetDensity.toFixed(1)}%`;
+        el.kpiTotalLength.textContent = `${totalLengthCm.toFixed(0)} cm`;
+        el.kpiTotalLengthMm.textContent = `${totalLengthMm.toFixed(0)} mm`;
+        el.kpiFramingLoop.textContent = plan.length > 0 ? `${plan[0].loopMm.toFixed(1)} mm` : '—';
+        el.kpiCoilCount.textContent = `${plan.length} coil${plan.length === 1 ? '' : 's'} planned`;
+        el.kpiMetalPacked.textContent = achievedMetalVol.toFixed(1);
+        el.kpiMetalTarget.textContent = targetMetalVol.toFixed(1);
+
+        // Render Stacked Progress Segments
+        const barMax = Math.max(targetMetalVol * 1.15, achievedMetalVol * 1.05, 1);
+        el.stackedPackingBar.innerHTML = plan.map(c => {
+          const widthPct = (c.metalVol / barMax) * 100;
+          const bgClass = c.role === 'Framing' ? 'bg-cyan-500' : (c.role === 'Filling' ? 'bg-teal-500' : 'bg-indigo-400');
+          return `<div style="width: ${widthPct.toFixed(2)}%" class="h-full ${bgClass} rounded-sm transition-all duration-300" title="Coil #${c.index} (${c.loopMm.toFixed(1)}mm × ${c.lengthCm}cm): +${((c.metalVol / morph.volume) * 100).toFixed(1)}%"></div>`;
+        }).join('');
+
+        // Rationale Summary Box
+        if (plan.length > 0) {
+          const first = plan[0];
+          const last = plan[plan.length - 1];
+          el.sizingRationaleBox.innerHTML = `
+            <strong>Strategy Summary:</strong> Anchor the sac with a <strong>${first.loopMm.toFixed(1)} mm × ${first.lengthCm} cm</strong> ${first.role.toLowerCase()} coil (matched to the ${morph.framingRefDim.toFixed(1)} mm effective dome axis), step down through concentric filling loops, and finish with a soft <strong>${last.loopMm.toFixed(1)} mm × ${last.lengthCm} cm</strong> coil to reach <strong>${achievedDensity.toFixed(1)}%</strong> volumetric occlusion.
+          `;
+        }
+
+        // 4. Substitution Banner
+        if (state.substitutionsLog.length > 0) {
+          el.substitutionBanner.classList.remove('hidden');
+          el.substitutionText.innerHTML = `
+            <div class="font-semibold mb-1">Inventory-Aware Rerouting Applied:</div>
+            <ul class="list-disc list-inside space-y-0.5">
+              ${state.substitutionsLog.map(s => `<li>${s}</li>`).join('')}
+            </ul>
+          `;
+        } else {
+          el.substitutionBanner.classList.add('hidden');
+        }
+
+        // 5. Render Sequential Coil Table
+        el.coilSequenceBody.innerHTML = plan.map(coil => {
+          const badgeColors = {
+            Framing: 'bg-cyan-500/15 text-cyan-700 dark:text-cyan-300 border-cyan-500/30',
+            Filling: 'bg-teal-500/15 text-teal-700 dark:text-teal-300 border-teal-500/30',
+            Finishing: 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border-indigo-500/30'
+          };
+          const skuKey = `${coil.loopMm.toFixed(1)}_${coil.lengthCm}`;
+
+          return `
+            <tr class="hover:bg-slate-50/80 dark:hover:bg-slate-850/60 transition">
+              <td class="py-3 pr-2 font-mono font-semibold text-slate-400">#${coil.index}</td>
+              <td class="py-3 px-2">
+                <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold border ${badgeColors[coil.role]}">
+                  ${coil.role}
+                </span>
+                <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">${coil.rationale}</div>
+              </td>
+              <td class="py-3 px-2 font-mono font-bold text-slate-800 dark:text-slate-100 whitespace-nowrap">
+                ${coil.loopMm.toFixed(1)} mm
+              </td>
+              <td class="py-3 px-2 font-mono font-bold text-teal-600 dark:text-teal-400 whitespace-nowrap">
+                ${coil.lengthCm} cm <span class="text-[11px] font-normal text-slate-400">(${coil.lengthMm}mm)</span>
+              </td>
+              <td class="py-3 px-2 font-mono text-xs text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                ${coil.wire.label}
+              </td>
+              <td class="py-3 px-2 text-right font-mono tabular-nums whitespace-nowrap">
+                <div class="font-semibold">${coil.cumDensity.toFixed(1)}%</div>
+                <div class="text-[10px] text-slate-400">+${((coil.metalVol / morph.volume) * 100).toFixed(1)}%</div>
+              </td>
+              <td class="py-3 pl-2 text-right no-print whitespace-nowrap">
+                ${coil.isManual
+                  ? `<button type="button" data-remove-manual="${coil.index}" class="remove-manual-btn px-2 py-1 rounded-lg text-[11px] font-medium bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-rose-500/20 hover:text-rose-400 transition">Remove</button>`
+                  : `<button type="button" data-sku="${skuKey}" data-len="${coil.lengthCm}" class="mark-oos-btn px-2.5 py-1 rounded-lg text-[11px] font-medium border border-rose-500/30 bg-rose-500/10 text-rose-600 dark:text-rose-400 hover:bg-rose-500 hover:text-white transition" title="Mark ${coil.loopMm.toFixed(1)}mm × ${coil.lengthCm}cm out of stock and switch to next best length">
+                      Out of Stock
+                    </button>`
+                }
+              </td>
+            </tr>
+          `;
+        }).join('');
+
+        // Bind row action buttons
+        document.querySelectorAll('.mark-oos-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const sku = btn.dataset.sku;
+            const len = parseInt(btn.dataset.len, 10);
+            state.unavailableSkus.add(sku);
+            showToast(`Marked ${sku.replace('_', ' mm × ')} cm unavailable — switched to next best length`);
+            updateAll();
+          });
+        });
+
+        document.querySelectorAll('.remove-manual-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.extraManualCoils.pop();
+            updateAll();
+          });
+        });
+
+        // 6. Render SVG & Stock Matrix
+        renderAneurysmSvg(morph, plan);
+        renderStockMatrix();
+      }
+
+      // Event Listeners Setup
+      function initEvents() {
+        // Shape Selector Buttons
+        document.querySelectorAll('.shape-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            document.querySelectorAll('.shape-btn').forEach(b => {
+              b.classList.remove('active', 'border-teal-500', 'bg-teal-500/10', 'text-teal-700', 'dark:text-teal-300');
+              b.classList.add('border-slate-200', 'dark:border-slate-700/80');
+            });
+            btn.classList.add('active', 'border-teal-500', 'bg-teal-500/10', 'text-teal-700', 'dark:text-teal-300');
+            btn.classList.remove('border-slate-200', 'dark:border-slate-700/80');
+
+            state.shape = btn.dataset.shape;
+            state.extraManualCoils = [];
+            renderDimensionInputs();
+            updateAll();
+          });
+        });
+
+        // Ruptured vs Unruptured Toggle
+        el.statusUnruptured.addEventListener('click', () => {
+          state.ruptured = false;
+          el.statusUnruptured.className = 'px-2.5 py-1 rounded-md bg-white dark:bg-slate-700 text-teal-600 dark:text-teal-300 shadow-sm transition';
+          el.statusRuptured.className = 'px-2.5 py-1 rounded-md text-slate-600 dark:text-slate-400 hover:text-rose-500 transition';
+          updateAll();
+        });
+
+        el.statusRuptured.addEventListener('click', () => {
+          state.ruptured = true;
+          el.statusRuptured.className = 'px-2.5 py-1 rounded-md bg-rose-600 text-white shadow-sm transition';
+          el.statusUnruptured.className = 'px-2.5 py-1 rounded-md text-slate-600 dark:text-slate-400 hover:text-teal-500 transition';
+          // Suggest conservative packing if still at default 25%
+          if (state.targetDensity === 25) {
+            setTargetDensity(22);
+          } else {
+            updateAll();
+          }
+        });
+
+        // Neck Input
+        el.inputNeck.addEventListener('input', (e) => {
+          const val = parseFloat(e.target.value);
+          if (!isNaN(val) && val > 0) {
+            state.neck = val;
+            updateAll();
+          }
+        });
+
+        // Target Packing Density Presets & Synced Slider/Input
+        function setTargetDensity(val) {
+          const clamped = Math.max(5, Math.min(60, val));
+          state.targetDensity = clamped;
+          el.densitySlider.value = Math.min(45, Math.max(10, clamped));
+          el.densityInput.value = clamped;
+          state.extraManualCoils = [];
+
+          document.querySelectorAll('.density-preset').forEach(btn => {
+            const pVal = parseFloat(btn.dataset.density);
+            if (Math.abs(pVal - clamped) < 0.01) {
+              btn.classList.add('active', 'border-teal-500', 'bg-teal-500/10', 'text-teal-700', 'dark:text-teal-300');
+              btn.classList.remove('border-slate-200', 'dark:border-slate-700');
+            } else {
+              btn.classList.remove('active', 'border-teal-500', 'bg-teal-500/10', 'text-teal-700', 'dark:text-teal-300');
+              btn.classList.add('border-slate-200', 'dark:border-slate-700');
+            }
+          });
+          updateAll();
+        }
+
+        document.querySelectorAll('.density-preset').forEach(btn => {
+          btn.addEventListener('click', () => setTargetDensity(parseFloat(btn.dataset.density)));
+        });
+
+        el.densitySlider.addEventListener('input', (e) => setTargetDensity(parseFloat(e.target.value)));
+        el.densityInput.addEventListener('input', (e) => {
+          const val = parseFloat(e.target.value);
+          if (!isNaN(val)) setTargetDensity(val);
+        });
+
+        // Wire Profile Selector
+        el.coilSystemSelect.addEventListener('change', (e) => {
+          state.wireSystem = e.target.value;
+          if (state.wireSystem === 'mixed') {
+            el.systemSpecsNote.textContent = 'Automatically pairs robust framing coils with softer, lower-profile finishing coils as the cavity fills.';
+          } else {
+            const w = WIRE_PROFILES[state.wireSystem];
+            el.systemSpecsNote.textContent = `Uniform ${w.label} (${w.mm.toFixed(3)} mm primary wire) — displaces ${w.volPerMm.toFixed(4)} mm³ per mm (${(w.volPerMm * 10).toFixed(3)} mm³/cm).`;
+          }
+          updateAll();
+        });
+
+        // Add Extra Finishing Coil Button
+        el.btnAddCustomCoil.addEventListener('click', () => {
+          const lastCoil = state.currentPlan[state.currentPlan.length - 1];
+          const nextLoop = lastCoil ? snapToLoopSize(Math.max(1.5, lastCoil.loopMm - 0.5), 'floor') : 2.0;
+          const nextLen = selectAvailableLength(nextLoop, 3, 6) || 2;
+          state.extraManualCoils.push({ loopMm: nextLoop, lengthCm: nextLen });
+          updateAll();
+        });
+
+        // Restore All Stock
+        el.btnResetStock.addEventListener('click', () => {
+          state.unavailableLengthsCm.clear();
+          state.unavailableSkus.clear();
+          state.extraManualCoils = [];
+          showToast('All coil lengths and sizes restored to IN STOCK');
+          updateAll();
+        });
+
+        // Copy Procedural Plan to Clipboard
+        el.btnCopyPlan.addEventListener('click', () => {
+          const morph = calculateMorphometry();
+          const lines = [
+            `NEUROCOIL PROCEDURAL SIZING PLAN`,
+            `Shape: ${state.shape.toUpperCase()} (${state.ruptured ? 'Ruptured' : 'Unruptured'})`,
+            `Estimated Sac Volume: ${morph.volume.toFixed(1)} mm³ | Neck: ${morph.neck.toFixed(1)} mm (D/N: ${morph.dnr.toFixed(2)})`,
+            `Target Packing Density: ${state.targetDensity.toFixed(1)}% (${(morph.volume * state.targetDensity / 100).toFixed(2)} mm³)`,
+            `----------------------------------------`,
+            ...state.currentPlan.map(c =>
+              `#${c.index} [${c.role}] ${c.loopMm.toFixed(1)} mm × ${c.lengthCm} cm (${c.wire.label}) -> Cum. Packing: ${c.cumDensity.toFixed(1)}%`
+            )
+          ];
+          const text = lines.join('\n');
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          document.body.removeChild(ta);
+          showToast('Sequential coil plan copied to clipboard');
+        });
+
+        // Dark/Light Theme Toggle
+        el.btnThemeToggle.addEventListener('click', () => {
+          document.documentElement.classList.toggle('dark');
+        });
+      }
+
+      // Initialize App
+      renderDimensionInputs();
+      initEvents();
+      updateAll();
+    })();
+  </script>
+</body>
+</html>
